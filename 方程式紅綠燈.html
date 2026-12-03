@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>方程式紅綠燈</title>
+<style>
+:root{--bg:#f6f5f1;--fg:#222;--card:#fff;--line:#d8d6cf;--y:#3a9d5d;--o:#e0a526;--n:#8b8b8b;--btn:#e9e7e0;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1c1e;--fg:#eee;--card:#27282b;--line:#3b3d41;--btn:#37393d}}
+:root[data-theme="dark"]{--bg:#1b1c1e;--fg:#eee;--card:#27282b;--line:#3b3d41;--btn:#37393d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:420px;padding:16px}
+h1{font-size:22px;margin:4px 0 8px;text-align:center}
+.rules{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.6}
+.rules summary{cursor:pointer;font-weight:600}
+.bar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:12px 0;font-size:14px}
+select,button{font:inherit;color:var(--fg);background:var(--btn);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.row{display:flex;gap:6px;margin-bottom:6px}
+.t{flex:1;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;border-radius:8px;border:2px solid var(--line);background:var(--card)}
+.t.Y{background:var(--y);border-color:var(--y);color:#fff}
+.t.O{background:var(--o);border-color:var(--o);color:#fff}
+.t.N{background:var(--n);border-color:var(--n);color:#fff}
+#cur .t{border-color:var(--fg)}
+.pad{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0}
+.pad button{padding:12px 0;font-size:18px;font-weight:600}
+.act{display:flex;gap:8px}
+.act button{flex:1;font-weight:600}
+#go{background:var(--y);color:#fff;border-color:var(--y)}
+#msg{min-height:24px;text-align:center;margin:8px 0;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>🚦 方程式紅綠燈</h1>
+<details class="rules" open>
+<summary>遊戲說明</summary>
+共 7 格，只用 0-9 和 + - * =。電腦出的題目不會有重複字元，但你猜的時候可以重複。等號可能在前面（91=7*13），題目不會有負數。<br>
+<b style="color:var(--y)">綠 Y</b> 位置正確　<b style="color:var(--o)">黃 O</b> 字元有但位置不對　<b style="color:var(--n)">灰 N</b> 沒有這個字元
+</details>
+<div class="bar">
+<label>難度 <select id="lv"><option value="8">簡單（8 次）</option><option value="6" selected>普通（6 次）</option><option value="4">困難（4 次）</option></select></label>
+<button id="new">新遊戲</button>
+</div>
+<div id="hist"></div>
+<div class="row" id="cur"></div>
+<div id="msg"></div>
+<div class="pad" id="pad"></div>
+<div class="act"><button id="del">⌫ 刪除</button><button id="go">送出</button></div>
+</main>
+<script>
+var KEYS="0123456789+-*=".split("");
+var answer="",maxTry=6,turn=0,cur="",over=false;
+
+function makeAnswer(){
+  while(true){
+    var count=Math.random()<0.5?2:3;
+    var expr=String(1+Math.floor(Math.random()*99));
+    for(var i=0;i<count-1;i++){
+      expr+="+-*"[Math.floor(Math.random()*3)]+String(1+Math.floor(Math.random()*99));
+    }
+    var result=Function("return "+expr)();
+    if(result<0)continue;
+    var ans=Math.random()<0.5?expr+"="+result:result+"="+expr;
+    if(ans.length===7&&new Set(ans.split("")).size===7)return ans;
+  }
+}
+function drawCur(){
+  var h="";
+  for(var i=0;i<7;i++)h+='<div class="t">'+(cur[i]||"")+'</div>';
+  document.getElementById("cur").innerHTML=h;
+}
+function msg(t){document.getElementById("msg").textContent=t}
+function start(){
+  answer=makeAnswer();
+  maxTry=parseInt(document.getElementById("lv").value);
+  turn=0;cur="";over=false;
+  document.getElementById("hist").innerHTML="";
+  drawCur();msg("第 1 次，請輸入 7 個字元");
+}
+function submit(){
+  if(over)return;
+  if(cur.length!==7){msg("必須剛好 7 個字元！");return}
+  var row='<div class="row">';
+  for(var i=0;i<7;i++){
+    var c=cur[i],h;
+    if(c===answer[i])h="Y";
+    else if(answer.indexOf(c)!==-1)h="O";
+    else h="N";
+    row+='<div class="t '+h+'">'+c+'</div>';
+  }
+  document.getElementById("hist").insertAdjacentHTML("beforeend",row+"</div>");
+  turn++;
+  if(cur===answer){msg("🎉 答對了！");over=true}
+  else if(turn>=maxTry){msg("遊戲結束，答案是："+answer);over=true}
+  else msg("第 "+(turn+1)+" 次（還剩 "+(maxTry-turn)+" 次機會）");
+  cur="";drawCur();
+}
+var pad=document.getElementById("pad");
+KEYS.forEach(function(k){
+  var b=document.createElement("button");
+  b.textContent=k;
+  b.onclick=function(){if(!over&&cur.length<7){cur+=k;drawCur()}};
+  pad.appendChild(b);
+});
+document.getElementById("del").onclick=function(){cur=cur.slice(0,-1);drawCur()};
+document.getElementById("go").onclick=submit;
+document.getElementById("new").onclick=start;
+document.getElementById("lv").onchange=start;
+document.addEventListener("keydown",function(e){
+  if(e.key==="Enter")submit();
+  else if(e.key==="Backspace"){cur=cur.slice(0,-1);drawCur()}
+  else if(KEYS.indexOf(e.key)!==-1&&!over&&cur.length<7){cur+=e.key;drawCur()}
+});
+start();
+</script>
+</body>
+</html>
